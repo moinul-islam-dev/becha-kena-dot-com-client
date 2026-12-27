@@ -4,7 +4,32 @@ import { Clock, Mail, MapPin, Phone, Send } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
+import {
+  FaFacebookF,
+  FaInstagram,
+  FaLinkedinIn,
+  FaXTwitter,
+} from "react-icons/fa6";
 import { Logo } from "@/components/Logo";
+
+const SOCIALS = [
+  {
+    label: "BechaKena on Facebook",
+    href: "https://www.facebook.com",
+    Icon: FaFacebookF,
+  },
+  { label: "BechaKena on X", href: "https://x.com", Icon: FaXTwitter },
+  {
+    label: "BechaKena on Instagram",
+    href: "https://www.instagram.com",
+    Icon: FaInstagram,
+  },
+  {
+    label: "BechaKena on LinkedIn",
+    href: "https://www.linkedin.com",
+    Icon: FaLinkedinIn,
+  },
+];
 
 export default function Footer() {
   const [email, setEmail] = useState("");
@@ -116,20 +141,24 @@ export default function Footer() {
               </button>
             </form>
             <div className="mt-4 flex gap-2">
-              {["f", "in", "ig", "x"].map((s) => (
-                <span
-                  key={s}
-                  className="grid h-8 w-8 place-items-center rounded-full bg-card font-bold text-primary shadow-sm"
+              {SOCIALS.map(({ label, href, Icon }) => (
+                <a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={label}
+                  className="grid h-8 w-8 place-items-center rounded-full bg-card text-primary shadow-sm transition hover:opacity-80"
                 >
-                  {s}
-                </span>
+                  <Icon className="h-3.5 w-3.5" />
+                </a>
               ))}
             </div>
           </div>
         </div>
         <div className="flex items-center justify-between border-t border-border/60 px-6 py-4 text-xs text-muted-foreground lg:px-8">
           <p>© 2026 BechaKena.com. All rights reserved.</p>
-          <Link href="/about" className="hover:text-primary">
+          <Link href="/terms" className="hover:text-primary">
             Terms &amp; Privacy
           </Link>
         </div>

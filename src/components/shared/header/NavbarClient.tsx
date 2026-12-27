@@ -261,7 +261,21 @@ export function NavbarClient({
                   </SheetTitle>
                 </SheetHeader>
 
-                <nav className="mt-8 flex flex-col gap-1.5">
+                {/* Mobile/tablet search (desktop search lives in the header bar) */}
+                <form
+                  onSubmit={submitSearch}
+                  className="mt-6"
+                  aria-label="Search listings"
+                >
+                  <input
+                    name="q"
+                    placeholder="Search listings…"
+                    aria-label="Search listings"
+                    className="h-11 w-full rounded-full border border-border/60 bg-background px-4 text-sm outline-none focus:border-primary"
+                  />
+                </form>
+
+                <nav className="mt-6 flex flex-col gap-1.5">
                   {allRoutes.map((route) => {
                     const isActive = pathname === route.href;
                     return (
