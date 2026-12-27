@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import { Toaster } from "react-hot-toast";
+
 import "./globals.css";
-import Footer from "@/components/Footer";
-import Navbar from "@/components/navbar/Navbar";
+import AiAssistant from "@/components/AiAssistant";
+import Footer from "@/components/shared/footer/Footer";
+import Navbar from "@/components/shared/header/Navbar";
 import { cn } from "@/lib/utils";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const geistSans = Geist({
   subsets: ["latin"],
+  variable: "--font-geist-sans",
+});
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
 });
 
 export const metadata: Metadata = {
-  title: "PizzaHub — Artisan Pizza Marketplace",
+  title: "BechaKena.com — Buy & Sell Within Your Community",
   description:
-    "Handcrafted wood-fired pizzas from local pizzerias. Hot & fresh slice, delivered.",
+    "BechaKena.com is a community buy & sell marketplace. Browse quality second-hand listings from verified sellers, or sell what you no longer need.",
 };
 
 export default function RootLayout({
@@ -31,24 +37,23 @@ export default function RootLayout({
         "h-full",
         "antialiased",
         geistMono.variable,
-        "font-sans",
-        geist.variable,
+        geistSans.variable,
       )}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.theme==='dark'||(!localStorage.theme&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`,
-          }}
-        />
-      </head>
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <body className="min-h-full flex flex-col overflow-x-clip bg-background text-foreground">
+        {/* Theme init before hydration (no flash, no React script warning).
+            Reads the same localStorage key ThemeToggle writes. */}
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`try{if(localStorage.theme==='dark'||(!localStorage.theme&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`}
+        </Script>
         <Navbar />
-        <main className="flex-1">{children}</main>
+        <main className="min-w-0 flex-1">{children}</main>
         <Footer />
+        <AiAssistant />
         <Toaster
           position="top-right"
           toastOptions={{
+            duration: 3500,
             style: {
               borderRadius: "999px",
               background: "var(--card)",
