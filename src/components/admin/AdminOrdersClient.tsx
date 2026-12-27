@@ -39,8 +39,15 @@ export default function AdminOrdersClient() {
 
   const refund = async (id: string) => {
     try {
-      await apiFetch(`/api/admin/orders/${id}/refund`, { method: "POST" });
-      toast.success("Order refunded");
+      const r = await apiFetch<{ refundPending?: boolean }>(
+        `/api/admin/orders/${id}/refund`,
+        { method: "POST" },
+      );
+      toast.success(
+        r.refundPending
+          ? "Refund initiated — pending Stripe confirmation"
+          : "Order refunded",
+      );
       void load();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Refund failed");
