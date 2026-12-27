@@ -46,8 +46,27 @@ async function findUserById(userId: string) {
   return db.collection("user").findOne(filter as never);
 }
 
+// B-11: trusted origins are derived from the configured canonical origins
+// only (BETTER_AUTH_URL + CLIENT_URL env) plus local dev — no wildcards.
+// This lets auth POSTs succeed from the configured app origin while still
+// rejecting arbitrary origins, and keeps this list in sync with the CORS
+// allow-list on the Express server (same env names).
+function trustedOriginsFromEnv(): string[] {
+  const origins = new Set<string>(["http://localhost:3000"]);
+  for (const raw of [process.env.BETTER_AUTH_URL, process.env.CLIENT_URL]) {
+    if (!raw) continue;
+    try {
+      origins.add(new URL(raw).origin);
+    } catch {
+      // ignore malformed env values
+    }
+  }
+  return [...origins];
+}
+
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client }),
+  trustedOrigins: trustedOriginsFromEnv(),
 
   emailAndPassword: {
     enabled: true,
@@ -111,6 +130,14 @@ export const auth = betterAuth({
         type: "string",
         required: false,
         input: true,
+      },
+      // B-18: saved listing ids live on the user document (managed by the
+      // Express wishlist endpoints); exposing the field read-only lets the
+      // session carry the actual saved state to wishlist hearts.
+      wishlist: {
+        type: "string[]",
+        required: false,
+        input: false,
       },
       isBlocked: {
         type: "boolean",
