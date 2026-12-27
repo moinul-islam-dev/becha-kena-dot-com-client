@@ -1,89 +1,96 @@
-# 🍕 PizzaHub — Artisan Pizza Marketplace
+# BechaKena.com — Community Buy & Sell Marketplace
 
-An end-to-end, role-based artisan pizza marketplace where customers discover hand-crafted pizzas, vendors manage their menus and unlock publishing via lifetime Stripe Premium, and administrators oversee platform quality and approvals.
+Buy & Sell Within Your Community. A full-stack marketplace where buyers shop
+second-hand listings from verified sellers, sellers manage listings and
+orders, and admins moderate the platform — with secure Stripe Checkout
+payments and an AI shopping assistant.
 
-* 🌐 **Live Frontend:** [https://client-pi-black-82.vercel.app](https://client-pi-black-82.vercel.app)
-* ⚙️ **Live Backend API:** [https://server-alpha-one-26.vercel.app](https://server-alpha-one-26.vercel.app)
+- **Live URL:** _Not deployed yet for BechaKena.com — deploy the client and
+  set `NEXT_PUBLIC_API_URL` to the production API origin._
+- **Client repo:** (this folder, `kena-becha-client`)
+- **Server repo:** (`../kena-becha-server`)
 
----
+## Features
 
-## 🔐 Demo Admin Credentials
+- Public marketplace: home (featured/popular listings, categories, how-it
+  works), advanced server-side search & filters (category, condition,
+  location, price, sort, pagination), listing detail with gallery, reviews,
+  wishlist and Buy Now
+- Roles: `admin`, `user` (buyer), `seller` — sellers start **pending** and
+  unlock listing creation after admin approval
+- Buyer dashboard: overview stats, orders (cancel/retry payment/mark
+  delivered/receipt), wishlist, reviews, seller application, profile
+- Seller dashboard: analytics (aggregation), listing CRUD, sales (ship
+  orders), purchases
+- Admin dashboard: aggregation analytics with monthly trends, users &
+  bans, seller applications, listing moderation + featuring, category CRUD,
+  orders & refunds, transactions, review moderation
+- Stripe Checkout with dynamic DB pricing and **backend verification (no
+  webhooks)**; sessions survive payment redirects/refreshes
+- BechaKena Assistant: Gemini-powered chat (backend-only key) grounded in
+  real approved listings, with template fallback
+- Better Auth (email/password + Google/GitHub) with JWT/JWKS to Express
 
-Use the following administrator account to test the Admin Dashboard (pizza approvals, user/vendor management, platform analytics, and payment records):
+## Tech stack
 
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin1@gmail.com` | `Pa$$w0rd!` |
+Next.js 16 (App Router, TypeScript), Tailwind CSS 4, shadcn/ui (Base UI),
+lucide-react, react-hot-toast, Better Auth + MongoDB adapter. Backend:
+Express 5 (see `../kena-becha-server`).
 
----
+## Folder structure (client)
 
-## 📸 Application Screenshots
+```text
+src/
+  app/
+    page.tsx                 home (server)
+    listings/                browse + [id] detail (server page + client)
+    categories/ about/ contact/ become-a-seller/
+    (auth)/login|signup/
+    dashboard/user/          buyer: overview, orders, wishlist, reviews
+    dashboard/seller/        seller: overview, listings, sales, purchases
+    dashboard/admin/         admin: users, sellers, listings, categories,
+                             orders, transactions, reviews
+    payment/success|cancel/  Stripe return pages
+    profile/
+  components/                ListingCard, ListingFilters, AiAssistant,
+                             DashboardShell, AdminShell, OrderTable, …
+    shared/header|footer/    Navbar, Avatar, ThemeToggle, Footer
+    admin/ ui/ auth/
+  lib/                       api.ts, auth.ts, auth-client.ts, mongo.ts,
+                             server-api.ts, actions/, links.ts, format-date.ts
+  proxy.ts                   route protection + legacy redirects
+```
 
-| Landing Page & Hero |
-| :---: |
-| ![Landing Page](./screenshots/home.png) |
-| **Admin Dashboard** |
-| ![Admin Dashboard](./screenshots/menu.png) |
+## Getting started
 
-> *Tip: Replace the `./screenshots/*.png` paths above with your uploaded image links or place your four PNG screenshots inside a `screenshots/` directory at the root of your repository.*
+```bash
+npm install
+cp .env.example .env   # fill values (see below); never commit .env
+npm run dev            # http://localhost:3000
+```
 
----
+Scripts: `npm run dev`, `npm run build`, `npm run start`,
+`npm run lint` (Biome), `npm run format`.
 
-## ✨ Core Features
+## Environment variables (names only)
 
-* **Multi-Role Access Control (Customer, Vendor & Admin):** Server-verified role permissions powered by Better Auth and JWKS JWT validation across every protected endpoint.
-* **Admin Moderation Workflow:** Newly created or edited vendor pizzas enter a `pending` queue and only appear on the public marketplace after explicit admin approval.
-* **Server-Verified Stripe Lifetime Premium:** Vendors unlock pizza creation through a one-time Stripe Checkout flow verified server-side (`POST /api/stripe/verify-payment`) without relying on webhooks.
-* **Secure Cloud Image Uploads:** Direct server-side ImgBB integration keeps API keys hidden from the browser while supporting custom pizza imagery and profile avatars.
-* **Smart Avatar Fallback System:** Automatically resolves profile pictures from custom ImgBB uploads, Google OAuth avatars, or clean two-letter initials badges.
-* **Adaptive Light & Dark Theme:** Smooth theme switching built with OKLCH color tokens and responsive layouts across desktop, tablet, and mobile viewports.
+| Variable | Purpose |
+|---|---|
+| `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | Better Auth origin + secret |
+| `MONGO_URI` / `DB_NAME` | Shared MongoDB (must match server) |
+| `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` | Social sign-in (optional) |
+| `NEXT_PUBLIC_API_URL` | Express API base (baked at build time) |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Publishable key only; secrets stay in Express |
 
----
+## Test accounts
 
-## 🧑‍💻 What Users Can Experience
+No credentials are published. Create accounts via **Sign Up**, then promote
+an admin manually in MongoDB (`role: "admin"`). Sellers register with
+account type **Sell** (starts pending) and are approved by an admin under
+Dashboard → Admin → Sellers — or apply later from **Become a Seller**.
 
-### 🛒 Customers
-* Browse approved artisan pizzas with category filtering (`Classic`, `Specialty`, `Vegetarian`, `Spicy`, etc.) and search.
-* Place orders with quantity controls and Cash on Delivery / Demo checkout.
-* Track real-time order statuses (`pending`, `accepted`, `completed`, `cancelled`) and cancel pending orders from the dashboard.
-* Customize display names and upload profile photos.
+## Payments (summary)
 
-### 👨‍🍳 Vendors
-* Upgrade to **Lifetime Premium** via Stripe Checkout with pre-filled account details.
-* Create, edit, and delete pizzas with custom descriptions, pricing, categories, and ImgBB-hosted photos.
-* Monitor incoming customer orders, filter by order status, and transition orders from `pending` → `accepted` → `completed`.
-* View personal revenue stats and Stripe payment history.
-
-### 🛡️ Administrators
-* Review, approve, or reject pending pizza submissions before they go live.
-* Inspect platform-wide metrics (total users, premium vendors, pending pizzas, and order volume).
-* Search and filter all registered users, vendors, and customers, and audit all Stripe payment records.
-
----
-
-## 🛠️ Tech Stack
-
-### Frontend
-* **Framework:** Next.js (App Router) & React
-* **Language:** TypeScript
-* **Styling & UI:** Tailwind CSS, OKLCH Design Tokens, shadcn/ui, Hugeicons
-* **Authentication Client:** Better Auth Client (`useSession`, JWT bearer tokens)
-* **Notifications:** React Hot Toast
-
-### Backend
-* **Runtime & Framework:** Node.js & Express.js
-* **Database:** MongoDB (Serverless-safe singleton connection pooling)
-* **Authentication & Security:** Better Auth, JWKS JWT Verification, CORS
-* **Payments & Media:** Stripe SDK (Checkout Sessions), ImgBB API, Multer
-
-### Deployment
-* **Hosting:** Vercel (Frontend & Serverless Express Backend)
-* **Database Hosting:** MongoDB Atlas
-
----
-
-## 🚀 Local Setup
-
-1. **Clone the repositories** and install dependencies in both `client` and `server` directories:
-   ```bash
-   npm install
+Buy Now posts only the listing id + shipping address. The server reads the
+price from MongoDB, creates the order + Stripe session, and verifies the
+returned session server-side before marking anything paid. No webhooks.
