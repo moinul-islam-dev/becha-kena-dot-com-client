@@ -1,7 +1,6 @@
 "use client";
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -71,12 +70,17 @@ export default function SellerListingsPage() {
                 className="rounded-[1.75rem] border border-border/60 bg-card p-3"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <Image
+                <img
                   src={l.images?.[0] || FALLBACK_IMAGE}
                   alt={l.title || "Listing image"}
-                  width={800}
-                  height={450}
                   className="aspect-[16/9] w-full rounded-2xl object-cover"
+                  onError={(e) => {
+                    const t = e.currentTarget;
+                    if (!t.dataset.fallback) {
+                      t.dataset.fallback = "1";
+                      t.src = FALLBACK_IMAGE;
+                    }
+                  }}
                 />
                 <div className="flex items-start justify-between gap-2 px-2 pt-3">
                   <h3 className="font-bold">{l.title}</h3>

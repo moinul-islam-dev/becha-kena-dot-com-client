@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   apiFetch,
   type Category,
+  FALLBACK_IMAGE,
   LISTING_CONDITIONS,
   type Listing,
 } from "@/lib/api";
@@ -236,12 +236,17 @@ export default function ListingForm({
             {images.map((src, i) => (
               <div key={`${src}-${i}`} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <Image
+                <img
                   src={src}
-                  alt={`Listing image ${i + 1}`}
-                  width={400}
-                  height={300}
+                  alt={`Product ${i + 1}`}
                   className="aspect-[4/3] w-full rounded-2xl object-cover"
+                  onError={(e) => {
+                    const t = e.currentTarget;
+                    if (!t.dataset.fallback) {
+                      t.dataset.fallback = "1";
+                      t.src = FALLBACK_IMAGE;
+                    }
+                  }}
                 />
                 <button
                   type="button"

@@ -1,11 +1,10 @@
 "use client";
 
 import { CircleCheck, X } from "lucide-react";
-import Image from "next/image";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { StatusBadge } from "@/components/DashboardShell";
-import { apiFetch, type Listing, money } from "@/lib/api";
+import { apiFetch, FALLBACK_IMAGE, type Listing, money } from "@/lib/api";
 import { formatAdminDate } from "@/lib/format-date";
 
 export default function PendingListingRows({
@@ -42,12 +41,17 @@ export default function PendingListingRows({
         >
           {l.images?.[0] && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <Image
+            <img
               src={l.images[0]}
               alt={l.title || ""}
-              width={800}
-              height={450}
               className="aspect-[16/9] w-full rounded-2xl object-cover"
+              onError={(e) => {
+                const t = e.currentTarget;
+                if (!t.dataset.fallback) {
+                  t.dataset.fallback = "1";
+                  t.src = FALLBACK_IMAGE;
+                }
+              }}
             />
           )}
           <div className="flex items-start justify-between gap-2 px-2 pt-3">

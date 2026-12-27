@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { money, type Order } from "@/lib/api";
+import { FALLBACK_IMAGE, money, type Order } from "@/lib/api";
 import { formatAdminDate } from "@/lib/format-date";
 import { StatusBadge } from "./DashboardShell";
 
@@ -14,12 +13,17 @@ function OrderRow({ o, actions }: { o: Order; actions?: ReactNode }) {
         <span className="flex items-center gap-3">
           {o.listingImage && (
             /* eslint-disable-next-line @next/next/no-img-element */
-            <Image
+            <img
               src={o.listingImage}
               alt={o.listingTitle || ""}
-              width={44}
-              height={44}
               className="h-11 w-11 rounded-2xl object-cover"
+              onError={(e) => {
+                const t = e.currentTarget;
+                if (!t.dataset.fallback) {
+                  t.dataset.fallback = "1";
+                  t.src = FALLBACK_IMAGE;
+                }
+              }}
             />
           )}
           <span>

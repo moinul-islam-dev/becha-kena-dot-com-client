@@ -1,14 +1,19 @@
 "use client";
 
 import { Download } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DashboardShell, { StatusBadge } from "@/components/DashboardShell";
-import { apiFetch, money, type Order, type Review } from "@/lib/api";
+import {
+  apiFetch,
+  FALLBACK_IMAGE,
+  money,
+  type Order,
+  type Review,
+} from "@/lib/api";
 import { formatAdminDate } from "@/lib/format-date";
 import { USER_LINKS } from "@/lib/links";
 
@@ -155,12 +160,17 @@ export default function BuyerOrderDetailPage() {
             <div className="flex flex-wrap items-start gap-4">
               {order.listingImage && (
                 /* eslint-disable-next-line @next/next/no-img-element */
-                <Image
+                <img
                   src={order.listingImage}
                   alt={order.listingTitle || ""}
-                  width={96}
-                  height={96}
                   className="h-24 w-24 rounded-2xl object-cover"
+                  onError={(e) => {
+                    const t = e.currentTarget;
+                    if (!t.dataset.fallback) {
+                      t.dataset.fallback = "1";
+                      t.src = FALLBACK_IMAGE;
+                    }
+                  }}
                 />
               )}
               <div className="min-w-0 flex-1">
