@@ -5,8 +5,9 @@ second-hand listings from verified sellers, sellers manage listings and
 orders, and admins moderate the platform — with secure Stripe Checkout
 payments and an AI shopping assistant.
 
-- **Live URL:** _Not deployed yet for BechaKena.com — deploy the client and
-  set `NEXT_PUBLIC_API_URL` to the production API origin._
+- **Live URL:** https://bechakena.com
+- **Assignment:** Assignment 10 — Bechedaw.com specification (this deployment
+  is branded BechaKena.com)
 - **Client repo:** (this folder, `kena-becha-client`)
 - **Server repo:** (`../kena-becha-server`)
 
@@ -34,8 +35,9 @@ payments and an AI shopping assistant.
 ## Tech stack
 
 Next.js 16 (App Router, TypeScript), Tailwind CSS 4, shadcn/ui (Base UI),
-lucide-react, react-hot-toast, Better Auth + MongoDB adapter. Backend:
-Express 5 (see `../kena-becha-server`).
+lucide-react, react-hot-toast, framer-motion (scroll animations), jspdf
+(PDF receipts), Better Auth + MongoDB adapter. Backend: Express 5 (see
+`../kena-becha-server`).
 
 ## Folder structure (client)
 
@@ -84,10 +86,19 @@ Scripts: `npm run dev`, `npm run build`, `npm run start`,
 
 ## Test accounts
 
-No credentials are published. Create accounts via **Sign Up**, then promote
-an admin manually in MongoDB (`role: "admin"`). Sellers register with
-account type **Sell** (starts pending) and are approved by an admin under
-Dashboard → Admin → Sellers — or apply later from **Become a Seller**.
+Verified demo accounts (created and login-tested against this deployment):
+
+| Role   | Email                  | Password   |
+| ------ | ---------------------- | ---------- |
+| Admin  | admin@bechakena.com    | Admin@123  |
+| Buyer  | buyer@bechakena.com    | Buyer@123  |
+| Seller | seller@bechakena.com   | Seller@123 |
+
+The seller account is already admin-approved (`sellerStatus: "approved"`,
+business "Demo Seller Store") and can create listings immediately. To make
+additional accounts: register via **Sign Up** (account type **Sell** starts
+pending), then approve under Dashboard → Admin → Sellers — or promote any
+buyer directly from Admin → Users → "Promote to seller".
 
 ## Payments (summary)
 
