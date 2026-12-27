@@ -47,7 +47,12 @@ export const proxy = async (request: NextRequest) => {
     })
     .catch(() => null);
   const user = session?.user as
-    | { role?: string; isBlocked?: boolean; isBanned?: boolean }
+    | {
+        role?: string;
+        sellerStatus?: string | null;
+        isBlocked?: boolean;
+        isBanned?: boolean;
+      }
     | undefined;
 
   if (!user) {
@@ -64,13 +69,30 @@ export const proxy = async (request: NextRequest) => {
   }
 
   // Normalize legacy roles onto the marketplace ones.
+  const rawRole = user.role;
   const role =
-    user.role === "admin"
+    rawRole === "admin"
       ? "admin"
-      : user.role === "seller" || user.role === "vendor"
+      : rawRole === "seller" || rawRole === "vendor"
         ? "seller"
         : "user";
   const { pathname } = request.nextUrl;
+
+  // Pending/rejected sellers land on a dedicated status page instead of the
+  // seller workspace. Legacy "vendor" accounts predate sellerStatus and
+  // were premium (approved) sellers, so they are not redirected.
+  if (
+    role === "seller" &&
+    rawRole !== "vendor" &&
+    user.sellerStatus !== "approved" &&
+    pathname.startsWith("/dashboard/seller") &&
+    pathname !== "/dashboard/seller/status" &&
+    pathname !== "/dashboard/seller/profile"
+  ) {
+    return NextResponse.redirect(
+      new URL("/dashboard/seller/status", request.url),
+    );
+  }
 
   if (pathname === "/dashboard") {
     const view = request.nextUrl.searchParams.get("view");
@@ -102,10 +124,10 @@ export const proxy = async (request: NextRequest) => {
   if (required === "user" && role === "seller") return;
 
   // Every role stays in its own dashboard area (no Admin cross-role bypass).
+  // Wrong-role entries land on the dedicated unauthorized page, which links
+  // the user back to their own dashboard.
   if (required && required !== role) {
-    return NextResponse.redirect(
-      new URL(dashboardPathForRole(role), request.url),
-    );
+    return NextResponse.redirect(new URL("/unauthorized", request.url));
   }
 };
 

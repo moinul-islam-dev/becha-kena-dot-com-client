@@ -21,6 +21,8 @@ export interface SessionUser {
   name: string;
   email: string;
   image?: string | null;
+  // Alias of `image` (spec field name), returned by the Express API.
+  profileImage?: string | null;
   role?: string;
   sellerStatus?: SellerStatus | null;
   businessName?: string;
