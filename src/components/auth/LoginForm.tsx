@@ -71,13 +71,22 @@ const LoginForm = () => {
         return;
       }
 
-      // Session cookie is authoritative; JWT is fetched lazily.
-      await getTokenFromClient().catch(() => undefined);
-
       // The sign-in went through a Server Action, so the client session
       // atom never saw it — refetch DB-fresh before navigating, otherwise
       // the Navbar keeps showing the pre-login (signed-out) state.
       await refreshSession();
+
+      // Do not navigate until a Bearer token can actually be minted for the
+      // new session; otherwise the dashboard fires unauthenticated requests
+      // ("Missing Bearer token") until some later reload happens to sync.
+      const token = await getTokenFromClient();
+      if (!token) {
+        setError(
+          "Signed in, but your session is still syncing. Please try again.",
+        );
+        toast.error("Session is still syncing. Please try again.");
+        return;
+      }
 
       toast.success("Logged in successfully.");
 

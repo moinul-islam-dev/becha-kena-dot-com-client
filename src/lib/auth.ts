@@ -194,11 +194,9 @@ export const auth = betterAuth({
   // jwt() exposes /api/auth/token + /api/auth/jwks (keys in shared Mongo `jwks`
   // collection) so Express can verify Bearer JWTs with jose. nextCookies() must stay last.
   plugins: [jwt(), nextCookies()],
-  session: {
-    cookieCache: {
-      enabled: true,
-      strategy: "jwt",
-      maxAge: 7 * 24 * 60 * 60,
-    },
-  },
+  // No cookie cache: get-session always reads the user fresh from MongoDB.
+  // The previous 7-day JWT cookie snapshot served stale role/image/blocked
+  // state (e.g. a profile image updated via Express never reached the
+  // Navbar/Avatar, and role changes lagged), while the proxy already
+  // bypassed the cache with disableCookieCache on every navigation.
 });
