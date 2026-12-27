@@ -40,7 +40,7 @@ export default async function CategoriesPage() {
           {categories.map((c) => (
             <Link
               key={c._id}
-              href={`/listings?categoryId=${c._id}`}
+              href={`/categories/${c._id}`}
               className="group overflow-hidden rounded-[1.75rem] border border-border/60 bg-card transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
             >
               {c.image ? (
