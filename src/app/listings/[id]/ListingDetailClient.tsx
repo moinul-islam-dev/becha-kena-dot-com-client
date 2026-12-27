@@ -69,7 +69,14 @@ export default function ListingDetailClient({
     return () => window.removeEventListener(WISHLIST_CHANGED_EVENT, onChanged);
   }, [id]);
 
+  const sessionUserId = (data?.user as { id?: string } | undefined)?.id;
+  const isOwner =
+    Boolean(data?.user) &&
+    (!sessionUserId ||
+      String(sessionUserId) === String(listing?.sellerId || ""));
+
   const toggleWishlist = async () => {
+    if (isOwner) return;
     if (!signedIn) {
       router.push(
         `/login?callbackUrl=${encodeURIComponent(`/listings/${id}`)}`,
@@ -261,20 +268,22 @@ export default function ListingDetailClient({
                         ? "Buy Now"
                         : "Sign in to Buy"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={toggleWishlist}
-                    aria-label="Toggle wishlist"
-                    className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full transition ${
-                      wishlisted
-                        ? "bg-destructive text-destructive-foreground"
-                        : "bg-secondary text-foreground hover:opacity-80"
-                    }`}
-                  >
-                    <Heart
-                      className={`h-5 w-5 ${wishlisted ? "fill-current" : ""}`}
-                    />
-                  </button>
+                  {!isOwner && (
+                    <button
+                      type="button"
+                      onClick={toggleWishlist}
+                      aria-label="Toggle wishlist"
+                      className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full transition ${
+                        wishlisted
+                          ? "bg-destructive text-destructive-foreground"
+                          : "bg-secondary text-foreground hover:opacity-80"
+                      }`}
+                    >
+                      <Heart
+                        className={`h-5 w-5 ${wishlisted ? "fill-current" : ""}`}
+                      />
+                    </button>
+                  )}
                 </div>
                 {signedIn &&
                   data?.user &&
