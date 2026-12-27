@@ -1,162 +1,122 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { dashboardPathForRole } from "./lib/api";
+import { auth } from "./lib/auth";
+import { ensureMongoConnected } from "./lib/mongo";
 
-// Next.js 16 Proxy (formerly middleware) — runs before rendering on matched routes.
-// Auth lives in Better Auth (src/lib/auth.ts); session cookie names are the defaults:
-//   http/localhost : better-auth.session_token
-//   https/Vercel   : __Secure-better-auth.session_token
-// Only the cookie's PRESENCE is checked cheaply here; validity + role are resolved
-// via auth.api.getSession(). If that lookup throws (e.g. transient DB cold start),
-// we fail OPEN (allow request, page/server guards + Express JWT still protect data)
-// so a logged-in user reloading a private route is never bounced to /login.
+// Legacy /dashboard?view=… URLs (bookmarks and pre-refactor links) map onto
+// the role routes so nothing breaks for signed-in users.
+const LEGACY_VIEW_ROUTES: Record<string, string[]> = {
+  "my-orders": ["/dashboard/user/orders"],
+  "my-pizzas": ["/dashboard/seller/listings"],
+  "add-pizza": ["/dashboard/seller/listings/create"],
+  "incoming-orders": ["/dashboard/seller/sales"],
+  premium: ["/dashboard/seller"],
+  profile: ["/profile"],
+  "admin-users": ["/dashboard/admin/users"],
+  "admin-vendors": ["/dashboard/admin/sellers"],
+  "admin-customers": ["/dashboard/admin/users"],
+  "admin-approvals": ["/dashboard/admin/listings"],
+  "admin-pizzas": ["/dashboard/admin/listings"],
+  "admin-orders": ["/dashboard/admin/orders"],
+  "admin-payments": ["/dashboard/admin/transactions"],
+  "admin-settings": ["/dashboard/admin"],
+};
 
-const SESSION_COOKIES = [
-  "better-auth.session_token",
-  "__Secure-better-auth.session_token",
+// Pre-marketplace dashboard prefixes now live under seller/user.
+const LEGACY_PREFIXES: [string, string][] = [
+  ["/dashboard/vendor", "/dashboard/seller"],
+  ["/dashboard/customer", "/dashboard/user"],
 ];
 
-const AUTH_PAGES = new Set(["/login", "/signup", "/sign-in", "/sign-up"]);
+// Proxy gate: unauthenticated users go to Sign In; authenticated users are
+// bounced to their own role dashboard when they enter another role's area.
+// Blocked users cannot reach app routes (they are also rejected by Express
+// on every API call and cannot create sessions via Better Auth).
+// Express re-verifies role + ownership on every API call regardless.
+export const proxy = async (request: NextRequest) => {
+  await ensureMongoConnected().catch(() => undefined);
+  // `headers()` from next/headers does not reliably carry the incoming
+  // request cookies in production — always pass the actual request headers
+  // so the session cookie is seen. Cookie cache is disabled so role changes
+  // (e.g. promotion to admin in MongoDB) take effect immediately.
+  const session = await auth.api
+    .getSession({
+      headers: request.headers,
+      query: { disableCookieCache: true },
+    })
+    .catch(() => null);
+  const user = session?.user as
+    | { role?: string; isBlocked?: boolean; isBanned?: boolean }
+    | undefined;
 
-const VENDOR_VIEWS = new Set([
-  "my-pizzas",
-  "add-pizza",
-  "incoming-orders",
-  "premium",
-]);
-const CUSTOMER_VIEWS = new Set(["my-orders"]);
-
-function hasSessionCookie(request: NextRequest): boolean {
-  return SESSION_COOKIES.some((name) =>
-    Boolean(request.cookies.get(name)?.value),
-  );
-}
-
-type SessionUser = {
-  id?: string;
-  role?: string;
-  isBlocked?: boolean;
-} & Record<string, unknown>;
-
-/** Returns the session user, null when definitively signed out, or "error" on lookup failure. */
-async function resolveSession(
-  request: NextRequest,
-): Promise<SessionUser | null | "error"> {
-  if (!hasSessionCookie(request)) return null;
-  try {
-    const session = await auth.api.getSession({ headers: request.headers });
-    return (session?.user as SessionUser | undefined) ?? null;
-  } catch {
-    return "error";
+  if (!user) {
+    const url = new URL("/login", request.url);
+    url.searchParams.set(
+      "callbackUrl",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    );
+    return NextResponse.redirect(url);
   }
-}
 
-function redirectTo(
-  request: NextRequest,
-  path: string,
-  params?: Record<string, string>,
-) {
-  const url = request.nextUrl.clone();
-  url.pathname = path;
-  url.search = "";
-  if (params) {
-    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  if (user.isBlocked || user.isBanned) {
+    return NextResponse.redirect(new URL("/login?blocked=1", request.url));
   }
-  return NextResponse.redirect(url);
-}
 
-function isProtectedPath(pathname: string): boolean {
-  return (
-    pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/") ||
-    pathname.startsWith("/pizza/") || // item detail (actual route; ordering requires auth)
-    pathname === "/pizza" ||
-    pathname.startsWith("/menu/") || // future /menu/[id] detail — /menu itself stays public
-    pathname.startsWith("/profile") ||
-    pathname.startsWith("/payment-success") ||
-    pathname.startsWith("/payment-cancel")
-  );
-}
-
-/** Role allowed for a /dashboard sub-route or ?view=, or null when any signed-in role may enter. */
-function requiredRoleFor(
-  pathname: string,
-  view: string | null,
-): "admin" | "vendor" | "user" | null {
-  if (pathname.startsWith("/dashboard/admin") || view?.startsWith("admin-"))
-    return "admin";
-  if (
-    pathname.startsWith("/dashboard/vendor") ||
-    (view && VENDOR_VIEWS.has(view))
-  )
-    return "vendor";
-  if (
-    pathname.startsWith("/dashboard/customer") ||
-    (view && CUSTOMER_VIEWS.has(view))
-  )
-    return "user";
-  return null;
-}
-
-export async function proxy(request: NextRequest) {
+  // Normalize legacy roles onto the marketplace ones.
+  const role =
+    user.role === "admin"
+      ? "admin"
+      : user.role === "seller" || user.role === "vendor"
+        ? "seller"
+        : "user";
   const { pathname } = request.nextUrl;
 
-  if (pathname.startsWith("/api/auth")) return NextResponse.next();
-
-  const isAuthPage = AUTH_PAGES.has(pathname);
-  if (!isAuthPage && !isProtectedPath(pathname)) return NextResponse.next();
-
-  const user = await resolveSession(request);
-  if (user === "error") return NextResponse.next(); // fail open — page guards still apply
-
-  // Signed-out: auth pages render normally; protected routes go to /login (return preserved).
-  if (!user) {
-    if (isAuthPage) return NextResponse.next();
-    const callback = `${pathname}${request.nextUrl.search}`;
-    const safeCallback =
-      callback.startsWith("/") && !callback.startsWith("//")
-        ? callback
-        : "/dashboard";
-    return redirectTo(request, "/login", { next: safeCallback });
+  if (pathname === "/dashboard") {
+    const view = request.nextUrl.searchParams.get("view");
+    const legacy = view ? LEGACY_VIEW_ROUTES[view]?.[0] : undefined;
+    return NextResponse.redirect(
+      new URL(legacy ?? dashboardPathForRole(role), request.url),
+    );
   }
 
-  // Signed-in: blocked users lose dashboard/order areas.
-  if (user.isBlocked === true && !isAuthPage) {
-    return redirectTo(request, "/");
-  }
-
-  // Signed-in users should not sit on login/signup — honor a safe internal
-  // return path (?next= / ?callbackUrl=) instead of always dumping to /dashboard.
-  if (isAuthPage) {
-    const raw =
-      request.nextUrl.searchParams.get("next") ??
-      request.nextUrl.searchParams.get("callbackUrl");
-    if (raw && raw.startsWith("/") && !raw.startsWith("//")) {
-      const dest = new URL(raw, request.url);
-      if (
-        dest.origin === request.nextUrl.origin &&
-        !AUTH_PAGES.has(dest.pathname)
-      ) {
-        return NextResponse.redirect(dest);
-      }
+  for (const [from, to] of LEGACY_PREFIXES) {
+    if (pathname === from || pathname.startsWith(`${from}/`)) {
+      const target =
+        pathname.slice(from.length).replace(/^\/menu/, "/listings") +
+        request.nextUrl.search;
+      return NextResponse.redirect(new URL(`${to}${target}`, request.url));
     }
-    return redirectTo(request, "/dashboard");
   }
 
-  // Role isolation for dashboard sub-routes / role views (URL tampering defense).
-  const required = requiredRoleFor(
-    pathname,
-    request.nextUrl.searchParams.get("view"),
-  );
-  if (required && user.role !== required) {
-    return redirectTo(request, "/dashboard");
-  }
+  const required = pathname.startsWith("/dashboard/admin")
+    ? "admin"
+    : pathname.startsWith("/dashboard/seller")
+      ? "seller"
+      : pathname.startsWith("/dashboard/user")
+        ? "user"
+        : null;
 
-  return NextResponse.next();
-}
+  // Sellers are also buyers: they may enter the user area (purchases,
+  // wishlist, reviews). Pure buyers may not enter the seller area.
+  if (required === "user" && role === "seller") return;
+
+  // Every role stays in its own dashboard area (no Admin cross-role bypass).
+  if (required && required !== role) {
+    return NextResponse.redirect(
+      new URL(dashboardPathForRole(role), request.url),
+    );
+  }
+};
 
 export const config = {
-  // Run on pages only — skip Next internals, static assets, and image optimization.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/profile",
+    "/become-a-seller",
+    "/dashboard",
+    "/dashboard/:path*",
+    // Guard listing creation/editing sub-pages embedded in dashboards via
+    // the /dashboard matcher above; public /listings stays public.
+    "/payment/:path*",
   ],
 };
