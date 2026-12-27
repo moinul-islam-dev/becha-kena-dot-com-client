@@ -1,6 +1,5 @@
 "use client";
-import { Moon01Icon, Sun01Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function ThemeToggle() {
@@ -24,7 +23,11 @@ export default function ThemeToggle() {
       aria-label="Toggle theme"
       className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary text-secondary-foreground transition hover:opacity-80"
     >
-      <HugeiconsIcon icon={dark ? Sun01Icon : Moon01Icon} size={18} />
+      {dark ? (
+        <Sun className="h-[18px] w-[18px]" />
+      ) : (
+        <Moon className="h-[18px] w-[18px]" />
+      )}
     </button>
   );
 }

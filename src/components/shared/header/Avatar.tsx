@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * Two-letter initials, PizzaHub-wide rule:
+ * Two-letter initials, BechaKena-wide rule:
  * - "Moinul Islam" / "S M Moinul Islam" -> first letter of first + last word ("MI" / "SI")
  * - "Teuchi" (single word) -> first 2 characters ("TE")
  * - no name, email only -> first 2 characters of the email prefix
@@ -21,7 +21,7 @@ export function getInitials(
   }
   const prefix = (email || "").split("@")[0].trim();
   if (prefix) return prefix.slice(0, 2).toUpperCase();
-  return "PH";
+  return "BK";
 }
 
 function initialsTextSize(size: string): string {

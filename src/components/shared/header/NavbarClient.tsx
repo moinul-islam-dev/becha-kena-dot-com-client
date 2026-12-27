@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  DashboardSquare01Icon,
-  Logout01Icon,
-  Menu01Icon,
-  Settings01Icon,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { LayoutDashboard, LogOut, Menu, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -28,17 +22,18 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth-actions";
+import { dashboardPathForRole } from "@/lib/api";
 import { refreshSession, useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
-import ThemeToggle from "../ThemeToggle";
 import { Avatar } from "./Avatar";
+import ThemeToggle from "./ThemeToggle";
 
 export interface NavbarUser {
   name?: string;
   email?: string;
   image?: string | null;
   role?: string;
-  premium?: boolean;
+  sellerStatus?: string | null;
 }
 
 export function NavbarClient({
@@ -47,9 +42,12 @@ export function NavbarClient({
   initialUser?: NavbarUser | null;
 }) {
   const { data, isPending } = useSession();
-  const user = (
-    isPending ? initialUser : (data?.user as NavbarUser | undefined)
-  ) as NavbarUser | null | undefined;
+  // Prefer the live session atom; initialUser only fills the very first
+  // paint while the atom has no data yet (it never overrides live state).
+  const user = (data?.user ?? (isPending ? initialUser : undefined)) as
+    | NavbarUser
+    | null
+    | undefined;
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const router = useRouter();
@@ -63,23 +61,34 @@ export function NavbarClient({
     router.refresh();
   };
 
+  const isSeller = user?.role === "seller" || user?.role === "vendor";
   const roleLinks =
     user?.role === "admin"
       ? [
-          { href: "/dashboard?view=admin-pizzas", label: "Manage Menu" },
-          { href: "/dashboard?view=admin-orders", label: "All Orders" },
+          { href: "/dashboard/admin/listings", label: "Manage Listings" },
+          { href: "/dashboard/admin/orders", label: "All Orders" },
         ]
-      : user?.role === "vendor"
-        ? [{ href: "/dashboard?view=my-pizzas", label: "Manage Menu" }]
+      : isSeller
+        ? [{ href: "/dashboard/seller/listings", label: "My Listings" }]
         : user
-          ? [{ href: "/dashboard?view=my-orders", label: "My Orders" }]
+          ? [{ href: "/dashboard/user/orders", label: "My Orders" }]
           : [];
 
   const allRoutes = [
     { href: "/", label: "Home" },
-    { href: "/menu", label: "Browse Menu" },
+    { href: "/listings", label: "Browse Listings" },
+    { href: "/categories", label: "Categories" },
+    { href: "/about", label: "About Us" },
+    { href: "/contact", label: "Contact" },
     ...roleLinks,
   ];
+
+  const submitSearch = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const q = new FormData(e.currentTarget).get("q")?.toString().trim();
+    setMobileOpen(false);
+    router.push(q ? `/listings?search=${encodeURIComponent(q)}` : "/listings");
+  };
 
   return (
     <>
@@ -102,8 +111,20 @@ export function NavbarClient({
         })}
       </nav>
 
-      {/* Right: Grouped Controls (Theme + Profile/Auth + Mobile Trigger) */}
+      {/* Right: Grouped Controls (Search + Theme + Profile/Auth + Mobile Trigger) */}
       <div className="flex items-center gap-2.5 sm:gap-3">
+        <form
+          onSubmit={submitSearch}
+          className="hidden xl:block"
+          aria-label="Search listings"
+        >
+          <input
+            name="q"
+            placeholder="Search listings…"
+            aria-label="Search listings"
+            className="h-9 w-44 rounded-full border border-border/60 bg-background px-4 text-sm outline-none focus:border-primary"
+          />
+        </form>
         <ThemeToggle />
 
         {/* Desktop Auth Buttons OR Profile Dropdown */}
@@ -147,8 +168,10 @@ export function NavbarClient({
                     {user.name || user.email}
                   </p>
                   <p className="text-xs capitalize text-muted-foreground">
-                    {user.role || "user"}
-                    {user.premium ? " · Premium" : ""}
+                    {user.role === "vendor" ? "seller" : user.role || "user"}
+                    {isSeller && user.sellerStatus
+                      ? ` · ${user.sellerStatus}`
+                      : ""}
                   </p>
                 </div>
 
@@ -156,18 +179,46 @@ export function NavbarClient({
 
                 <DropdownMenuGroup className="space-y-1">
                   <DropdownMenuItem
-                    render={<Link href="/dashboard" />}
+                    render={<Link href={dashboardPathForRole(user?.role)} />}
                     className="flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary focus:bg-secondary"
                   >
-                    <HugeiconsIcon icon={DashboardSquare01Icon} size={17} />
+                    <LayoutDashboard className="h-[17px] w-[17px]" />
                     <span>Dashboard</span>
                   </DropdownMenuItem>
 
+                  {isSeller && (
+                    <DropdownMenuItem
+                      render={<Link href="/dashboard/seller/listings" />}
+                      className="flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary focus:bg-secondary"
+                    >
+                      <LayoutDashboard className="h-[17px] w-[17px]" />
+                      <span>My Listings</span>
+                    </DropdownMenuItem>
+                  )}
+
                   <DropdownMenuItem
-                    render={<Link href="/dashboard?view=profile" />}
+                    render={<Link href="/dashboard/user/orders" />}
                     className="flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary focus:bg-secondary"
                   >
-                    <HugeiconsIcon icon={Settings01Icon} size={17} />
+                    <LayoutDashboard className="h-[17px] w-[17px]" />
+                    <span>My Orders</span>
+                  </DropdownMenuItem>
+
+                  {!isSeller && user.role !== "admin" && (
+                    <DropdownMenuItem
+                      render={<Link href="/become-a-seller" />}
+                      className="flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary focus:bg-secondary"
+                    >
+                      <LayoutDashboard className="h-[17px] w-[17px]" />
+                      <span>Become a Seller</span>
+                    </DropdownMenuItem>
+                  )}
+
+                  <DropdownMenuItem
+                    render={<Link href="/profile" />}
+                    className="flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold hover:bg-secondary focus:bg-secondary"
+                  >
+                    <Settings className="h-[17px] w-[17px]" />
                     <span>Profile Settings</span>
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
@@ -178,7 +229,7 @@ export function NavbarClient({
                   onClick={logout}
                   className="flex w-full cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 focus:bg-destructive/10 focus:text-destructive"
                 >
-                  <HugeiconsIcon icon={Logout01Icon} size={17} />
+                  <LogOut className="h-[17px] w-[17px]" />
                   <span>Logout</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -196,7 +247,7 @@ export function NavbarClient({
               )}
               aria-label="Open menu"
             >
-              <HugeiconsIcon icon={Menu01Icon} size={19} />
+              <Menu className="h-[19px] w-[19px]" />
             </SheetTrigger>
 
             <SheetContent
@@ -247,14 +298,18 @@ export function NavbarClient({
                           {user.name || user.email}
                         </span>
                         <span className="text-xs capitalize text-muted-foreground">
-                          {user.role || "user"}
-                          {user.premium ? " · Premium" : ""}
+                          {user.role === "vendor"
+                            ? "seller"
+                            : user.role || "user"}
+                          {isSeller && user.sellerStatus
+                            ? ` · ${user.sellerStatus}`
+                            : ""}
                         </span>
                       </span>
                     </div>
 
                     <Link
-                      href="/dashboard"
+                      href={dashboardPathForRole(user?.role)}
                       onClick={() => setMobileOpen(false)}
                       className="rounded-full bg-primary px-4 py-2.5 text-center text-sm font-bold text-primary-foreground"
                     >
@@ -262,7 +317,7 @@ export function NavbarClient({
                     </Link>
 
                     <Link
-                      href="/dashboard?view=profile"
+                      href="/profile"
                       onClick={() => setMobileOpen(false)}
                       className="rounded-full bg-secondary px-4 py-2.5 text-center text-sm font-bold"
                     >
