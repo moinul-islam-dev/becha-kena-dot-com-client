@@ -261,5 +261,18 @@ export function money(value?: number | null): string {
   return `$${(value ?? 0).toFixed(2)}`;
 }
 
+// B-18: lightweight cross-component wishlist sync (no state library).
+// Listing cards/detail dispatch this after a toggle; other mounted hearts
+// for the same listing update immediately.
+export const WISHLIST_CHANGED_EVENT = "bechakena:wishlist-changed";
+
+export function notifyWishlistChanged(listingId: string, wishlisted: boolean) {
+  window.dispatchEvent(
+    new CustomEvent(WISHLIST_CHANGED_EVENT, {
+      detail: { listingId, wishlisted },
+    }),
+  );
+}
+
 export const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1472851294608-062f824d29cc?auto=format&fit=crop&w=900&q=80";

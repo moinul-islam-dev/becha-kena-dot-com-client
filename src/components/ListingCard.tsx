@@ -6,8 +6,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { Avatar } from "@/components/shared/header/Avatar";
-import { apiFetch, FALLBACK_IMAGE, type Listing, money } from "@/lib/api";
-import { useSession } from "@/lib/auth-client";
+import {
+  apiFetch,
+  FALLBACK_IMAGE,
+  type Listing,
+  money,
+  notifyWishlistChanged,
+  WISHLIST_CHANGED_EVENT,
+} from "@/lib/api";
+import { refreshSession, useSession } from "@/lib/auth-client";
 
 export default function ListingCard({ listing }: { listing: Listing }) {
   const { data } = useSession();
@@ -18,6 +25,19 @@ export default function ListingCard({ listing }: { listing: Listing }) {
     const user = data?.user as { wishlist?: string[] } | undefined;
     setWishlisted(Boolean(user?.wishlist?.map(String).includes(listing._id)));
   }, [data, listing._id]);
+
+  // Keep duplicate cards for the same listing (e.g. featured + popular on
+  // home) in sync when any mounted heart toggles this listing.
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ listingId: string; wishlisted: boolean }>
+      ).detail;
+      if (detail?.listingId === listing._id) setWishlisted(detail.wishlisted);
+    };
+    window.addEventListener(WISHLIST_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(WISHLIST_CHANGED_EVENT, onChanged);
+  }, [listing._id]);
 
   const toggleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -34,6 +54,8 @@ export default function ListingCard({ listing }: { listing: Listing }) {
         { method: "POST" },
       );
       setWishlisted(r.isWishlisted);
+      notifyWishlistChanged(listing._id, r.isWishlisted);
+      void refreshSession();
       toast.success(
         r.isWishlisted ? "Saved to wishlist" : "Removed from wishlist",
       );

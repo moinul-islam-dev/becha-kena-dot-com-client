@@ -12,9 +12,11 @@ import {
   apiFetch,
   type Listing,
   money,
+  notifyWishlistChanged,
   type Review,
+  WISHLIST_CHANGED_EVENT,
 } from "@/lib/api";
-import { useSession } from "@/lib/auth-client";
+import { refreshSession, useSession } from "@/lib/auth-client";
 import { formatAdminDate } from "@/lib/format-date";
 
 export default function ListingDetailClient({
@@ -56,6 +58,17 @@ export default function ListingDetailClient({
     setWishlisted(Boolean(user?.wishlist?.map(String).includes(id)));
   }, [data, id]);
 
+  useEffect(() => {
+    const onChanged = (e: Event) => {
+      const detail = (
+        e as CustomEvent<{ listingId: string; wishlisted: boolean }>
+      ).detail;
+      if (detail?.listingId === id) setWishlisted(detail.wishlisted);
+    };
+    window.addEventListener(WISHLIST_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(WISHLIST_CHANGED_EVENT, onChanged);
+  }, [id]);
+
   const toggleWishlist = async () => {
     if (!signedIn) {
       router.push(
@@ -69,6 +82,8 @@ export default function ListingDetailClient({
         { method: "POST" },
       );
       setWishlisted(r.isWishlisted);
+      notifyWishlistChanged(id, r.isWishlisted);
+      void refreshSession();
       toast.success(
         r.isWishlisted ? "Saved to wishlist" : "Removed from wishlist",
       );
