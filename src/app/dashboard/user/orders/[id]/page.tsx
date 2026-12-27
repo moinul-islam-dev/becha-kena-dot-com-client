@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import DashboardShell, { StatusBadge } from "@/components/DashboardShell";
 import { apiFetch, money, type Order, type Review } from "@/lib/api";
 import { formatAdminDate } from "@/lib/format-date";
@@ -22,6 +23,7 @@ export default function BuyerOrderDetailPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");
@@ -89,28 +91,48 @@ export default function BuyerOrderDetailPage() {
     }
   };
 
-  const downloadReceipt = () => {
+  const downloadReceipt = async () => {
     if (!order) return;
-    const lines = [
-      "BechaKena.com — Payment Receipt",
-      "==============================",
-      `Order ID: ${order._id}`,
-      `Listing: ${order.listingTitle || order.listingId}`,
-      `Seller: ${order.sellerName || order.sellerId}`,
-      `Buyer: ${order.buyerName || ""} <${order.buyerEmail || ""}>`,
-      `Amount: ${money(order.amount)} (${order.currency?.toUpperCase() || "USD"})`,
-      `Payment status: ${order.paymentStatus}`,
-      `Order status: ${order.status}`,
-      `Stripe session: ${order.stripeSessionId || "n/a"}`,
-      `Ordered: ${order.createdAt || ""}`,
-    ];
-    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `bechakena-receipt-${order._id.slice(0, 8)}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF();
+      const lines: [string, string][] = [
+        ["Order ID", order._id],
+        ["Listing", order.listingTitle || order.listingId],
+        ["Seller", order.sellerName || order.sellerId],
+        ["Buyer", `${order.buyerName || ""} <${order.buyerEmail || ""}>`],
+        [
+          "Amount",
+          `${money(order.amount)} (${order.currency?.toUpperCase() || "USD"})`,
+        ],
+        ["Payment status", order.paymentStatus],
+        ["Order status", order.status],
+        ["Stripe session", order.stripeSessionId || "n/a"],
+        ["Ordered", formatAdminDate(order.createdAt)],
+      ];
+      doc.setFontSize(20);
+      doc.text("BechaKena.com — Payment Receipt", 20, 24);
+      doc.setLineWidth(0.5);
+      doc.line(20, 30, 190, 30);
+      doc.setFontSize(12);
+      lines.forEach(([label, value], i) => {
+        const y = 44 + i * 10;
+        doc.setFont("helvetica", "bold");
+        doc.text(`${label}:`, 20, y);
+        doc.setFont("helvetica", "normal");
+        doc.text(String(value), 62, y);
+      });
+      doc.setFontSize(10);
+      doc.setTextColor(110);
+      doc.text(
+        "Generated from your BechaKena order record. Payment was verified server-side via Stripe.",
+        20,
+        44 + lines.length * 10 + 8,
+      );
+      doc.save(`bechakena-receipt-${order._id.slice(0, 8)}.pdf`);
+    } catch {
+      toast.error("Could not generate the PDF receipt. Please try again.");
+    }
   };
 
   return (
@@ -211,13 +233,7 @@ export default function BuyerOrderDetailPage() {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() =>
-                        act(
-                          `/api/orders/${id}/cancel`,
-                          "PATCH",
-                          "Order cancelled",
-                        )
-                      }
+                      onClick={() => setConfirmingCancel(true)}
                       className="rounded-full bg-destructive/10 px-4 py-2 text-sm font-bold text-destructive"
                     >
                       Cancel order
@@ -306,6 +322,18 @@ export default function BuyerOrderDetailPage() {
             ))}
         </div>
       )}
+      <ConfirmDialog
+        open={confirmingCancel}
+        title="Cancel this order?"
+        description="This unpaid order will be cancelled and cannot be paid later. This cannot be undone."
+        confirmLabel="Cancel order"
+        busy={busy}
+        onCancel={() => setConfirmingCancel(false)}
+        onConfirm={async () => {
+          setConfirmingCancel(false);
+          await act(`/api/orders/${id}/cancel`, "PATCH", "Order cancelled");
+        }}
+      />
     </DashboardShell>
   );
 }

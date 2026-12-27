@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Heart, MapPin } from "lucide-react";
+import { Eye, Heart, MapPin, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -261,6 +261,17 @@ export default function ListingDetailClient({
                     />
                   </button>
                 </div>
+                {signedIn &&
+                  data?.user &&
+                  String((data.user as { id?: string }).id || "") !==
+                    String(listing.sellerId) && (
+                    <Link
+                      href={`/dashboard/messages?listingId=${listing._id}`}
+                      className="mt-3 flex items-center justify-center gap-2 rounded-full bg-secondary py-3 text-sm font-bold transition hover:opacity-80"
+                    >
+                      <MessageCircle className="h-4 w-4" /> Message seller
+                    </Link>
+                  )}
                 <p className="mt-3 text-center text-xs text-muted-foreground">
                   Secure payment via Stripe Checkout. The price is taken from
                   this listing — never from the browser.
