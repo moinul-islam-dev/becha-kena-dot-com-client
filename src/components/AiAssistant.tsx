@@ -1,11 +1,10 @@
 "use client";
 
 import { MessageCircle, Send, X } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, FALLBACK_IMAGE } from "@/lib/api";
 
 interface ChatListing {
   _id: string;
@@ -30,7 +29,7 @@ export default function AiAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      text: "Hi! I'm the BechaKena Assistant. Tell me what you're looking for — for example, \"a used iPhone under ৳30,000 in Dhaka\" — and I'll search real listings for you.",
+      text: "Hi! I'm the BechaKena Assistant. Tell me what you're looking for — for example, \"a used iPhone under $300 in Dhaka\" — and I'll search real listings for you. Prices are in USD.",
     },
   ]);
 
@@ -139,12 +138,18 @@ export default function AiAssistant() {
                           onClick={() => setOpen(false)}
                         >
                           {l.image ? (
-                            <Image
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
                               src={l.image}
                               alt={l.title}
-                              width={40}
-                              height={40}
                               className="h-10 w-10 rounded-lg object-cover"
+                              onError={(e) => {
+                                const t = e.currentTarget;
+                                if (!t.dataset.fallback) {
+                                  t.dataset.fallback = "1";
+                                  t.src = FALLBACK_IMAGE;
+                                }
+                              }}
                             />
                           ) : (
                             <span className="grid h-10 w-10 place-items-center rounded-lg bg-muted text-xs">
@@ -189,7 +194,7 @@ export default function AiAssistant() {
                 }
               }}
               rows={1}
-              placeholder="I need a used phone under ৳30,000…"
+              placeholder="I need a used phone under $300…"
               aria-label="Message the BechaKena Assistant"
               className="max-h-24 flex-1 resize-none rounded-3xl border border-border/60 bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
             />
