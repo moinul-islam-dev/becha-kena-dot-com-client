@@ -38,16 +38,23 @@ export default function ProfileClient({
   );
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  // B-21: fields the user has edited this session. Background refreshes
+  // (router.refresh()) must not clobber unsaved edits; only pristine fields
+  // follow fresh server values. Dirty flags clear after a successful save.
+  const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  const touch = (field: string) =>
+    setDirty((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
 
-  // Keep fields in sync when server-fetched user refreshes (e.g. after save).
   useEffect(() => {
-    setName(initialUser.name || "");
-    setPhone(initialUser.phone || "");
-    setAddress(initialUser.address || "");
-    setBusinessName(initialUser.businessName || "");
-    setBusinessDescription(initialUser.businessDescription || "");
-    setPreview(initialUser.image || null);
-  }, [initialUser]);
+    if (!dirty.has("name")) setName(initialUser.name || "");
+    if (!dirty.has("phone")) setPhone(initialUser.phone || "");
+    if (!dirty.has("address")) setAddress(initialUser.address || "");
+    if (!dirty.has("businessName"))
+      setBusinessName(initialUser.businessName || "");
+    if (!dirty.has("businessDescription"))
+      setBusinessDescription(initialUser.businessDescription || "");
+    if (!dirty.has("image") && !file) setPreview(initialUser.image || null);
+  }, [initialUser, dirty, file]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,6 +83,7 @@ export default function ProfileClient({
         }),
       });
       toast.success("Profile updated");
+      setDirty(new Set());
       await refreshSession();
       router.refresh();
     } catch (err) {
@@ -106,6 +114,7 @@ export default function ProfileClient({
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) {
+                touch("image");
                 setFile(f);
                 setPreview(URL.createObjectURL(f));
               }
@@ -118,7 +127,10 @@ export default function ProfileClient({
         Name
         <input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            touch("name");
+            setName(e.target.value);
+          }}
           className={`${inputCls} mt-1.5`}
         />
       </label>
@@ -136,7 +148,10 @@ export default function ProfileClient({
         Phone
         <input
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => {
+            touch("phone");
+            setPhone(e.target.value);
+          }}
           placeholder="01XXX-XXXXXX"
           className={`${inputCls} mt-1.5`}
         />
@@ -146,7 +161,10 @@ export default function ProfileClient({
         Address
         <input
           value={address}
-          onChange={(e) => setAddress(e.target.value)}
+          onChange={(e) => {
+            touch("address");
+            setAddress(e.target.value);
+          }}
           placeholder="House, road, area, city"
           className={`${inputCls} mt-1.5`}
         />
@@ -158,7 +176,10 @@ export default function ProfileClient({
             Business Name
             <input
               value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
+              onChange={(e) => {
+                touch("businessName");
+                setBusinessName(e.target.value);
+              }}
               className={`${inputCls} mt-1.5`}
             />
           </label>
@@ -166,7 +187,10 @@ export default function ProfileClient({
             Business Description
             <textarea
               value={businessDescription}
-              onChange={(e) => setBusinessDescription(e.target.value)}
+              onChange={(e) => {
+                touch("businessDescription");
+                setBusinessDescription(e.target.value);
+              }}
               rows={3}
               placeholder="What do you sell? How long have you been trading?"
               className="mt-1.5 w-full rounded-3xl border border-border/60 bg-background px-4 py-3 text-sm outline-none focus:border-primary"
