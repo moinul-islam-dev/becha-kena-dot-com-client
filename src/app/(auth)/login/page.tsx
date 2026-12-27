@@ -1,21 +1,11 @@
 import { Suspense } from "react";
-import { LoginForm } from "@/components/auth/LoginForm";
+import LoginForm from "@/components/auth/LoginForm";
 
-// Signed-in redirect is handled by src/proxy.ts (which honors ?next=) —
-// no duplicate server-side session check here (extra DB round-trip per load).
+// The form itself resolves the post-login destination from ?callbackUrl=
+// (see components/auth/LoginForm.tsx); unauthenticated bounces from
+// src/proxy.ts set that parameter.
 
-interface LoginPageProps {
-  searchParams: Promise<{ next?: string; callbackUrl?: string }>;
-}
-
-async function LoginInner({ searchParams }: LoginPageProps) {
-  const params = await searchParams;
-  const candidate = params.next ?? params.callbackUrl;
-  const redirectTo =
-    candidate?.startsWith("/") && !candidate.startsWith("//")
-      ? candidate
-      : "/dashboard";
-
+function LoginInner() {
   return (
     <section className="mx-auto flex w-full max-w-5xl justify-center px-4 py-14 sm:px-6">
       <div className="w-full max-w-md rounded-[2rem] border border-border/60 bg-card p-7 shadow-sm sm:p-9">
@@ -23,20 +13,20 @@ async function LoginInner({ searchParams }: LoginPageProps) {
           Welcome back
         </span>
         <h1 className="mt-3 font-heading text-3xl font-extrabold">
-          Sign in to PizzaHub
+          Sign in to BechaKena.com
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Order hot &amp; fresh, or manage your pizzeria.
+          Buy unique finds, or manage your shop.
         </p>
 
         {/* Client-side interactive login form */}
-        <LoginForm redirectTo={redirectTo} />
+        <LoginForm />
       </div>
     </section>
   );
 }
 
-export default function LoginPage(props: LoginPageProps) {
+export default function LoginPage() {
   return (
     <Suspense
       fallback={
@@ -45,7 +35,7 @@ export default function LoginPage(props: LoginPageProps) {
         </section>
       }
     >
-      <LoginInner {...props} />
+      <LoginInner />
     </Suspense>
   );
 }

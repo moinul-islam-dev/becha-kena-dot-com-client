@@ -1,68 +1,60 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
-import { MongoClient } from "mongodb";
+import { ObjectId } from "mongodb";
+import { databaseName, getMongoClient } from "./mongo";
 
-// Global cached MongoClient singleton — survives dev HMR / serverless warm
-// invocations. NEVER connect eagerly at module load or cache a connect()
-// promise: on Vercel the instance freezes/thaws and a promise created during
-// one invocation (or a rejected connect) poisons every later operation with
-// "Topology is closed". Instead: create ONE client, let the driver connect
-// lazily on first operation, and never call client.close().
-const mongoURI = process.env.MONGO_URI;
-if (!mongoURI) {
-  throw new Error("Unable to connect database");
-}
-
-const globalForMongo = globalThis as typeof globalThis & {
-  __pizzaHubMongoClient?: MongoClient;
-};
-
-if (!globalForMongo.__pizzaHubMongoClient) {
-  globalForMongo.__pizzaHubMongoClient = new MongoClient(mongoURI, {
-    serverSelectionTimeoutMS: 5000,
-    connectTimeoutMS: 5000,
-    maxPoolSize: 10,
-    minPoolSize: 0,
-  });
-}
-const client = globalForMongo.__pizzaHubMongoClient;
-const db = client.db(process.env.DB_NAME || "pizzahub");
+const client = getMongoClient();
+const db = client.db(databaseName());
 
 const githubClientId = process.env.GITHUB_CLIENT_ID;
 const githubClientSecret = process.env.GITHUB_CLIENT_SECRET;
-
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 
-const ALLOWED_ROLES = ["user", "vendor"] as const;
+// Fields that must never be changed through Better Auth's public update-user
+// endpoint (role is assigned on signup by the create hook; seller approval
+// and blocked status are managed by Express/MongoDB only).
+const PROTECTED_USER_FIELDS = [
+  "role",
+  "sellerStatus",
+  "isBlocked",
+  "isBanned",
+] as const;
+
+function assertPasswordComplexity(password: unknown) {
+  if (typeof password !== "string") return;
+  if (password.length < 6) {
+    throw new APIError("BAD_REQUEST", {
+      message: "Password must be at least 6 characters long.",
+    });
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+    throw new APIError("BAD_REQUEST", {
+      message:
+        "Password must contain at least one uppercase and one lowercase letter.",
+    });
+  }
+}
+
+async function findUserById(userId: string) {
+  const filter = ObjectId.isValid(userId)
+    ? { $or: [{ _id: new ObjectId(userId) }, { _id: userId }] }
+    : { _id: userId };
+  return db.collection("user").findOne(filter as never);
+}
 
 export const auth = betterAuth({
-  database: mongodbAdapter(db, {
-    client,
-  }),
-
-  // Correct origin in production comes from BETTER_AUTH_URL (frontend domain).
-  trustedOrigins: [process.env.BETTER_AUTH_URL, "http://localhost:3000"].filter(
-    (v): v is string => Boolean(v),
-  ),
-
-  session: {
-    // Cache the session in a signed cookie so proxy/page getSession() checks
-    // don't hit MongoDB on every navigation/prefetch (the main prod latency
-    // source). Short maxAge bounds role/premium staleness; refreshSession()
-    // forces a DB-fresh read after login/signup/Stripe mutations, and Express
-    // always re-reads role/premium fresh from MongoDB for API authorization.
-    cookieCache: {
-      enabled: true,
-      maxAge: 60,
-    },
-  },
+  database: mongodbAdapter(db, { client }),
 
   emailAndPassword: {
     enabled: true,
+    minPasswordLength: 6,
+    maxPasswordLength: 128,
   },
+
   socialProviders: {
     ...(githubClientId && githubClientSecret
       ? {
@@ -73,7 +65,6 @@ export const auth = betterAuth({
           },
         }
       : {}),
-
     ...(googleClientId && googleClientSecret
       ? {
           google: {
@@ -96,37 +87,105 @@ export const auth = betterAuth({
         defaultValue: "user",
         input: true,
       },
-      premium: {
+      businessName: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      businessDescription: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      sellerStatus: {
+        type: "string",
+        required: false,
+        input: false, // only set by the create hook / admin approval (Express)
+      },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      address: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      isBlocked: {
         type: "boolean",
         required: false,
         defaultValue: false,
-        input: false, // never writable from client inputs
-      },
-      stripeSessionId: {
-        type: "string",
-        required: false,
         input: false,
       },
-      premiumPaidAt: {
-        type: "string",
+      isBanned: {
+        type: "boolean",
         required: false,
+        defaultValue: false,
         input: false,
       },
     },
+  },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const body = (ctx.body || {}) as Record<string, unknown>;
+      if (ctx.path === "/sign-up/email") {
+        assertPasswordComplexity(body.password);
+      } else if (
+        ctx.path === "/change-password" ||
+        ctx.path === "/reset-password" ||
+        ctx.path === "/set-password"
+      ) {
+        assertPasswordComplexity(body.newPassword);
+      }
+    }),
   },
 
   databaseHooks: {
     user: {
       create: {
         before: async (user) => {
-          // Never allow admin (or any unexpected role) at registration;
-          // premium is only ever granted by verified Stripe payment (Express).
-          const role = ALLOWED_ROLES.includes(
-            user.role as (typeof ALLOWED_ROLES)[number],
-          )
-            ? user.role
-            : "user";
-          return { data: { ...user, role, premium: false } };
+          // Public signup may only ever create buyers ("user") or sellers.
+          // Sellers start as "pending" and must be approved by an admin
+          // (see Express sellerApplications routes). Admins are promoted
+          // manually in MongoDB.
+          const isSeller = user.role === "seller" || user.role === "vendor";
+          const role = isSeller ? "seller" : "user";
+          return {
+            data: {
+              ...user,
+              role,
+              sellerStatus: isSeller ? "pending" : undefined,
+              isBlocked: false,
+              isBanned: false,
+            },
+          };
+        },
+      },
+      update: {
+        before: async (user) => {
+          const attempted = PROTECTED_USER_FIELDS.filter(
+            (field) => field in user,
+          );
+          if (attempted.length) {
+            throw new APIError("FORBIDDEN", {
+              message:
+                "Role, seller status, and account status cannot be changed from your profile.",
+            });
+          }
+        },
+      },
+    },
+    session: {
+      create: {
+        before: async (session) => {
+          const user = await findUserById(String(session.userId));
+          if (user?.isBlocked || user?.isBanned) {
+            throw new APIError("FORBIDDEN", {
+              message: "Your account has been blocked. Please contact support.",
+            });
+          }
         },
       },
     },
@@ -135,4 +194,11 @@ export const auth = betterAuth({
   // jwt() exposes /api/auth/token + /api/auth/jwks (keys in shared Mongo `jwks`
   // collection) so Express can verify Bearer JWTs with jose. nextCookies() must stay last.
   plugins: [jwt(), nextCookies()],
+  session: {
+    cookieCache: {
+      enabled: true,
+      strategy: "jwt",
+      maxAge: 7 * 24 * 60 * 60,
+    },
+  },
 });

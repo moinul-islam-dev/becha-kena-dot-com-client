@@ -2,18 +2,42 @@
 
 import { headers } from "next/headers";
 import { auth } from "../auth";
+import { getMongoDb } from "../db";
+import { ensureMongoConnected } from "../mongo";
+
+// Serverless instances can hold a closed Mongo topology; reopen before any
+// auth DB work (failures surface through Better Auth's own errors).
+async function ensureDb() {
+  await ensureMongoConnected().catch(() => undefined);
+}
 
 interface SignUpProps {
   name: string;
   email: string;
   password: string;
-  image?: string; // ImgBB URL uploaded via the Express server (optional)
-  role?: "user" | "vendor"; // default "user"; "admin" is never allowed here
+  image?: string;
+  role?: string;
+  businessName?: string;
 }
 
 interface SignInProps {
   email: string;
   password: string;
+}
+
+interface UpdateUserProps {
+  name?: string;
+  image?: string;
+  businessName?: string;
+}
+
+export async function getCurrentUser() {
+  await ensureDb();
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+
+  return session?.user ?? null;
 }
 
 export const signUp = async ({
@@ -22,271 +46,154 @@ export const signUp = async ({
   password,
   image,
   role,
+  businessName,
 }: SignUpProps) => {
   try {
-    // Server-side role sanitization: only vendor/user, never admin/premium.
-    const safeRole = role === "vendor" ? "vendor" : "user";
-
-    const response = await auth.api.signUpEmail({
+    await ensureDb();
+    // Only buyer ("user")/seller may self-register; the DB hook re-enforces this.
+    const safeRole = role === "seller" || role === "vendor" ? "seller" : "user";
+    const userData = await auth.api.signUpEmail({
       body: {
         name,
         email,
         password,
-        image,
+        image: image || undefined,
         role: safeRole,
-        callbackURL: "/",
+        businessName:
+          safeRole === "seller" ? businessName?.trim() || undefined : undefined,
+        callbackURL: "/dashboard",
       },
-
-      headers: await headers(),
     });
 
-    const user = response.user as typeof response.user & {
-      role?: string;
-      premium?: boolean;
-    };
+    if (!userData) throw new Error("Failed to create an account");
 
-    return {
-      success: true,
-      message: "Account successfully created.",
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        image: user.image ?? null,
-        role: user.role ?? safeRole,
-        premium: user.premium ?? false,
-      },
-    };
+    return userData;
   } catch (err) {
-    console.error("Sign-up error: ", err);
-
-    return {
-      success: false,
-      message:
-        err instanceof Error ? err.message : "Failed to create an account.",
-      user: null,
-    };
+    console.error(err);
+    throw err;
   }
 };
 
 export const signIn = async ({ email, password }: SignInProps) => {
   try {
-    const response = await auth.api.signInEmail({
+    await ensureDb();
+
+    const db = await getMongoDb();
+    const existing = await db
+      .collection("user")
+      .findOne({ email: email.trim().toLowerCase() });
+    if (existing?.isBlocked) {
+      throw new Error("Your account has been blocked. Please contact support.");
+    }
+
+    const userData = await auth.api.signInEmail({
       body: {
         email,
         password,
-        callbackURL: "/",
+        rememberMe: true,
+        callbackURL: "/dashboard",
       },
-
-      headers: await headers(),
     });
 
-    const user = response.user as typeof response.user & {
-      role?: string;
-      premium?: boolean;
-    };
+    if (!userData) {
+      throw new Error("Sign-in failed. wrong email or password");
+    }
 
-    return {
-      success: true,
-      message: "You have successfully signed in.",
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        image: user.image ?? null,
-        role: user.role ?? "user",
-        premium: user.premium ?? false,
-      },
-    };
+    return userData;
   } catch (err) {
-    console.error("Sign-in error: ", err);
-
-    return {
-      success: false,
-      message:
-        err instanceof Error
-          ? err.message
-          : "Invalid email or password. Please try again.",
-      user: null,
-    };
+    console.error(err);
+    throw err;
   }
 };
 
-export const signInSocial = async (
-  provider: "google" | "github",
-  callbackURL = "/dashboard",
-) => {
+export const signInSocial = async (provider: "github" | "google") => {
   try {
-    const response = await auth.api.signInSocial({
-      body: { provider, callbackURL },
-      headers: await headers(),
+    await ensureDb();
+    const { url } = await auth.api.signInSocial({
+      body: {
+        provider,
+        callbackURL: "/dashboard",
+      },
     });
 
-    const { url } = response;
-
     if (!url) {
-      return {
-        success: false,
-        url: null,
-        message: `Unable to initialize ${provider} sign-in. Please try again.`,
-      };
+      throw new Error("Failed to initialize social authentication.");
     }
 
-    return {
-      success: true,
-      url,
-      message: "Social signing successful",
-    };
+    return url;
   } catch (err) {
-    console.error("Social signing error: ", err);
-
-    return {
-      success: false,
-      user: null,
-      message: "Something went wrong. Please try again later.",
-    };
+    console.error("Social authentication failed:", err);
+    throw err;
   }
 };
 
 export const signOut = async () => {
-  try {
-    await auth.api.signOut({
-      headers: await headers(),
-    });
+  await ensureDb();
+  const result = await auth.api.signOut({
+    headers: await headers(),
+  });
 
-    return {
-      success: true,
-      message: "You have successfully signed out.",
-    };
-  } catch (err) {
-    console.error("Sign out error: ", err);
-
-    return {
-      success: false,
-      message:
-        err instanceof Error
-          ? err.message
-          : "Unable to sign out. Please try again.",
-    };
+  if (!result.success) {
+    throw new Error("Logout failed");
   }
+
+  return result;
 };
 
-export const updateUser = async ({
+export async function updateUser({
   name,
   image,
-}: {
-  name?: string;
-  image?: string;
-}) => {
+  businessName,
+}: UpdateUserProps) {
   try {
-    // first check if the user is logged-in or not
+    await ensureDb();
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
-    // if the user is not logged-in then return an object with success false and meaningful message
     if (!session) {
       return {
         success: false,
-        message: "You have to log in first.",
+        message: "You have to log in first. ",
       };
     }
 
-    const body: { name?: string; image?: string } = {};
+    const body: { name?: string; image?: string; businessName?: string } = {};
 
     if (name !== undefined) {
-      // cut the remaining trailing spaces in the name
       const trimmedName = name.trim();
-
-      // if name is empty send a message to the user : not to keep the name as empty
-      if (!trimmedName) {
+      if (!trimmedName)
+        return { success: false, message: "Name can't be empty. " };
+      if (trimmedName.length > 100) {
         return {
           success: false,
-          message: "Name can not be empty. ",
+          message: "Name can include a maximum of 100 characters",
         };
       }
-
-      // if name is greater than 55 characters
-      if (trimmedName.length > 55) {
-        return {
-          success: false,
-          message: "Name must be 55 characters or less.",
-        };
-      }
-
       body.name = trimmedName;
     }
-
-    if (image !== undefined) {
-      if (!/^https?:\/\//.test(image)) {
-        return { success: false, message: "Invalid image URL." };
-      }
-      body.image = image;
-    }
-
-    if (!body.name && !body.image) {
-      return { success: false, message: "Nothing to update." };
-    }
+    // Role, subscription and blocked status are intentionally NOT updatable here.
+    if (image !== undefined) body.image = image;
+    if (businessName !== undefined)
+      body.businessName = businessName.trim().slice(0, 120);
 
     await auth.api.updateUser({
+      headers: requestHeaders,
       body,
-
-      headers: await headers(),
     });
 
     return {
       success: true,
-      message: "Profile has been successfully updated.",
+      message: "Profile successfully updated. ",
     };
-  } catch (err) {
-    console.error("Update user error:", err);
+  } catch (error) {
+    console.error("Update user error:", error);
 
     return {
       success: false,
-      message: "Failed to update profile.",
+      message: "Profile cannot be updated. ",
     };
   }
-};
-
-/** Current session user for Server Components / protected pages. */
-export const getCurrentUser = async () => {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session?.user) {
-      return {
-        success: false,
-        user: null,
-        message: "No active session found.",
-      };
-    }
-
-    const user = session.user as typeof session.user & {
-      role?: string;
-      premium?: boolean;
-    };
-
-    return {
-      success: true,
-      message: "Session found.",
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        image: user.image ?? null,
-        role: user.role ?? "user",
-        premium: user.premium ?? false,
-      },
-    };
-  } catch (err) {
-    console.error("Get current user error:", err);
-
-    return {
-      success: false,
-      user: null,
-      message: "Failed to fetch the current user.",
-    };
-  }
-};
+}

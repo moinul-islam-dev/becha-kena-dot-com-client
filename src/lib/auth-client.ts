@@ -2,38 +2,49 @@ import { inferAdditionalFields, jwtClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import type { auth } from "./auth";
 
-// Lightweight client for REACTIVE session reading only (useSession).
-// All mutations (signIn/signUp/signOut/updateUser) go through the
-// Server Actions in src/lib/actions/auth-actions.ts — never this client.
-// Same-origin (Next.js serves /api/auth), so no baseURL is needed.
 export const authClient = createAuthClient({
-  plugins: [inferAdditionalFields<typeof auth>(), jwtClient()],
+  // Same-origin: Next.js serves /api/auth, so no baseURL is needed.
+  plugins: [jwtClient(), inferAdditionalFields<typeof auth>()],
 });
 
 export const { useSession } = authClient;
 
 /**
- * Invalidate the cached session atom so every mounted useSession() refetches.
- * NOTE: a standalone authClient.getSession() call does NOT update the atom
- * (and a pre-login null result is cached as "fresh" for a dedupe window,
- * which otherwise leaves /dashboard spinning after login). Notifying
- * $sessionSignal resets freshness and triggers a real refetch everywhere.
+ * Refetch the shared session atom DB-fresh so every mounted useSession()
+ * updates immediately. Needed after server-action sign-in/up and after
+ * Express-side profile updates: those bypass the client's own fetch
+ * pipeline, so the atom never learns about them on its own (a standalone
+ * authClient.getSession() call does not update the atom either, and the
+ * default fetch can serve the stale session_data cookie snapshot).
  */
 export async function refreshSession() {
-  // 1) DB-fresh read first (bypasses cookieCache) so any renewed session_data
-  //    cookie written by the server carries current role/premium.
+  // Refetch the shared session atom with the cookie cache disabled, so the
+  // atom's own /get-session request reads the user fresh from MongoDB
+  // (current image/role/seller status) instead of the session_data cookie
+  // snapshot taken at sign-in. This also resets the atom's freshness/dedupe
+  // window, so a pre-login `null` result cannot shadow the new session.
   try {
-    await authClient.getSession({
-      query: { disableCookieCache: true },
-      fetchOptions: { cache: "no-store" },
-    } as Parameters<typeof authClient.getSession>[0]);
+    const sessionAtom = (
+      authClient.$store as unknown as {
+        atoms: {
+          session: {
+            get: () => {
+              refetch: (params?: {
+                query?: Record<string, unknown>;
+              }) => Promise<void>;
+            };
+          };
+        };
+      }
+    ).atoms.session;
+    await sessionAtom.get().refetch({ query: { disableCookieCache: true } });
+    return;
   } catch {
-    // Session may legitimately be absent after sign-out.
+    // Fall through to the signal-based invalidation below.
   }
-  // 2) Invalidate the client atom freshness so mounted useSession() hooks refetch.
   try {
     authClient.$store.notify("$sessionSignal");
   } catch {
-    // $store unavailable (SSR) — the fetch above still refreshed the cookie.
+    // $store unavailable (SSR).
   }
 }
