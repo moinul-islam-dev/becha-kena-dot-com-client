@@ -3,6 +3,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/DashboardShell";
 import { apiFetch, type Category } from "@/lib/api";
 
@@ -21,6 +22,7 @@ export default function AdminCategoriesClient() {
   const [image, setImage] = useState("");
   const [editing, setEditing] = useState<Category | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -196,7 +198,7 @@ export default function AdminCategoriesClient() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => remove(c._id)}
+                        onClick={() => setPendingDelete(c)}
                         className="flex items-center gap-1 rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -211,6 +213,21 @@ export default function AdminCategoriesClient() {
       ) : (
         <EmptyState text="No categories yet. Create the first one above." />
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={`Delete "${pendingDelete?.name ?? "category"}"?`}
+        description="This category will be permanently removed. Categories still used by listings cannot be deleted."
+        confirmLabel="Delete category"
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          setBusy(true);
+          await remove(pendingDelete._id);
+          setPendingDelete(null);
+          setBusy(false);
+        }}
+      />
     </div>
   );
 }

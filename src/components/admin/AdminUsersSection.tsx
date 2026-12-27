@@ -44,6 +44,16 @@ export default function AdminUsersSection({
     void load();
   }, [load]);
 
+  const promoteToSeller = async (u: AdminUser) => {
+    try {
+      await apiFetch(`/api/admin/users/${u.id}/promote`, { method: "PATCH" });
+      toast.success(`${u.name || u.email} is now an approved seller`);
+      void load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to promote user");
+    }
+  };
+
   const toggleBan = async (u: AdminUser) => {
     const next = !(u.isBanned || u.isBlocked);
     try {
@@ -115,17 +125,28 @@ export default function AdminUsersSection({
                     </td>
                     <td className="py-3">{formatAdminDate(u.createdAt)}</td>
                     <td className="py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleBan(u)}
-                        className={
-                          banned
-                            ? "rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
-                            : "rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
-                        }
-                      >
-                        {banned ? "Unban" : "Ban"}
-                      </button>
+                      <span className="flex gap-1.5">
+                        {u.role === "user" && !banned && (
+                          <button
+                            type="button"
+                            onClick={() => promoteToSeller(u)}
+                            className="rounded-full bg-secondary px-3 py-1.5 text-xs font-bold transition hover:opacity-80"
+                          >
+                            Promote to seller
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleBan(u)}
+                          className={
+                            banned
+                              ? "rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                              : "rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-bold text-destructive"
+                          }
+                        >
+                          {banned ? "Unban" : "Ban"}
+                        </button>
+                      </span>
                     </td>
                   </tr>
                 );
