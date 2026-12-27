@@ -4,19 +4,19 @@ import { useEffect, useState } from "react";
 
 const SLIDES = [
   {
-    badge: "Highlights",
-    title: "Wood-fired flavor, baked fresh for you",
-    img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=1600&q=80&auto=format&fit=crop",
+    badge: "Community Marketplace",
+    title: "Buy & Sell Within Your Community",
+    img: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1600&q=80&auto=format&fit=crop",
   },
   {
-    badge: "Wood-Fired Craft",
-    title: "Signature pies from local artisan kitchens",
-    img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=1600&q=80&auto=format&fit=crop",
+    badge: "Verified Sellers",
+    title: "Pre-loved finds, checked by people near you",
+    img: "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=1600&q=80&auto=format&fit=crop",
   },
   {
-    badge: "Hot & Fresh",
-    title: "Order in minutes, delivered piping hot",
-    img: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=1600&q=80&auto=format&fit=crop",
+    badge: "Secure Payments",
+    title: "Pay safely with Stripe Checkout",
+    img: "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=1600&q=80&auto=format&fit=crop",
   },
 ];
 
@@ -48,15 +48,23 @@ export default function Hero() {
             {s.title}
           </h1>
           <p className="mt-3 max-w-md text-sm text-white/85 sm:text-base">
-            Browse handcrafted Margherita, signature specials and hearty
-            meat-lovers pies from verified pizzerias near you.
+            Discover quality second-hand items from verified sellers in your
+            community — or list what you no longer need and turn it into cash.
           </p>
-          <Link
-            href="/menu"
-            className="mt-6 inline-block rounded-full bg-accent px-7 py-3.5 font-bold text-accent-foreground shadow transition hover:brightness-105"
-          >
-            Explore Our Menu
-          </Link>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              href="/become-a-seller"
+              className="inline-block rounded-full bg-accent px-7 py-3.5 font-bold text-accent-foreground shadow transition hover:brightness-105"
+            >
+              Start Selling
+            </Link>
+            <Link
+              href="/listings"
+              className="inline-block rounded-full bg-white/15 px-7 py-3.5 font-bold text-white backdrop-blur transition hover:bg-white/25"
+            >
+              Explore Listings
+            </Link>
+          </div>
         </div>
         <div className="absolute bottom-6 right-6 flex gap-2">
           {SLIDES.map((sl, idx) => (
