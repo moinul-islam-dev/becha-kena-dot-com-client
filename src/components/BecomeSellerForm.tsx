@@ -70,6 +70,25 @@ export default function BecomeSellerForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const doc = nidUrl.trim();
+    if (!doc) {
+      toast.error(
+        "Please paste a document URL or upload your NID/document first.",
+      );
+      return;
+    }
+    if (doc.length > 2048) {
+      toast.error("Document URL is too long (max 2048 characters).");
+      return;
+    }
+    try {
+      const parsed = new URL(doc);
+      if (!["http:", "https:"].includes(parsed.protocol))
+        throw new Error("bad protocol");
+    } catch {
+      toast.error("Document must be a valid http/https URL.");
+      return;
+    }
     setBusy(true);
     try {
       await apiFetch("/api/seller-applications", {
@@ -220,6 +239,7 @@ export default function BecomeSellerForm() {
                 value={nidUrl}
                 onChange={(e) => setNidUrl(e.target.value)}
                 required
+                maxLength={2048}
                 className={inputCls}
                 placeholder="Paste document URL or upload below"
               />
@@ -279,6 +299,7 @@ export default function BecomeSellerForm() {
                 value={nidUrl}
                 onChange={(e) => setNidUrl(e.target.value)}
                 required
+                maxLength={2048}
                 className={inputCls}
                 placeholder="Paste document URL or upload below"
               />

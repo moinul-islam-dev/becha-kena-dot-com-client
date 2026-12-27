@@ -97,14 +97,28 @@ export default function AdminSellersClient() {
                 )}
                 <p className="mt-2 text-sm">
                   <span className="font-bold">NID/document: </span>
-                  <a
-                    href={a.nidOrDocument}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all text-primary underline"
-                  >
-                    {a.nidOrDocument}
-                  </a>
+                  {(() => {
+                    let safeHref: string | null = null;
+                    try {
+                      const u = new URL(a.nidOrDocument);
+                      if (["http:", "https:"].includes(u.protocol))
+                        safeHref = a.nidOrDocument;
+                    } catch {
+                      safeHref = null;
+                    }
+                    return safeHref ? (
+                      <a
+                        href={safeHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all text-primary underline"
+                      >
+                        {a.nidOrDocument}
+                      </a>
+                    ) : (
+                      <span className="break-all">{a.nidOrDocument}</span>
+                    );
+                  })()}
                 </p>
                 <div className="mt-4 flex gap-2">
                   <button
