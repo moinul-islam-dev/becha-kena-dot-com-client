@@ -1,6 +1,5 @@
 "use client";
 
-import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type React from "react";
@@ -10,7 +9,6 @@ import { FaGithub } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -102,145 +100,125 @@ const LoginForm = () => {
   };
 
   return (
-    <div className="flex min-h-screen w-full flex-col items-center justify-center bg-muted/40 px-4 py-10">
-      {/* Header */}
-      <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
-          <BookOpen className="h-5 w-5" />
+    <div className="mt-5 w-full">
+      {/* Heading, logo and card chrome are provided by the login page. */}
+      <form onSubmit={handleEmailAuth} className="space-y-3">
+        {/* Email */}
+        <div className="space-y-1.5">
+          <Label
+            htmlFor="email"
+            className="text-xs font-medium text-foreground"
+          >
+            Email
+          </Label>
+
+          <Input
+            id="email"
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="h-10 bg-background text-sm shadow-none focus-visible:ring-1"
+          />
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Login to BechaKena.com
-        </h1>
+        {/* Password */}
+        <div className="space-y-1.5">
+          <Label
+            htmlFor="password"
+            className="text-xs font-medium text-foreground"
+          >
+            Password
+          </Label>
 
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Sign in to buy unique finds, track orders, and manage your BechaKena
-          account.
-        </p>
+          <Input
+            id="password"
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="h-10 bg-background text-sm shadow-none focus-visible:ring-1"
+          />
+
+          {/* Forgot Password - UI Only */}
+          <div className="flex justify-end pt-1">
+            <span className="cursor-pointer text-xs font-medium text-primary transition-colors duration-200 hover:text-primary/70 hover:underline">
+              Forgot Password?
+            </span>
+          </div>
+        </div>
+
+        {/* Error Message */}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            {error}
+          </p>
+        )}
+
+        {/* Submit Button */}
+        <Button
+          type="submit"
+          disabled={isLoading}
+          className="h-10 w-full rounded-md text-sm font-medium"
+        >
+          {isLoading ? "Please wait..." : "Login"}
+        </Button>
+      </form>
+
+      {/* Divider */}
+      <div className="my-4 flex items-center gap-3">
+        <Separator className="flex-1" />
+
+        <span className="text-xs text-muted-foreground">OR</span>
+
+        <Separator className="flex-1" />
       </div>
 
-      {/* Main Card */}
-      <Card className="w-full max-w-[420px] rounded-2xl border bg-card text-card-foreground shadow-xs">
-        <CardContent className="p-6 sm:p-7">
-          <form onSubmit={handleEmailAuth} className="space-y-4">
-            {/* Email */}
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="email"
-                className="text-xs font-medium text-foreground"
-              >
-                Email
-              </Label>
+      {/* Social Buttons */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isLoading}
+          onClick={() => handleSocialAuth("google")}
+          className="h-10 gap-2 rounded-md bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+        >
+          <FcGoogle className="h-4 w-4 shrink-0" />
+          Continue with Google
+        </Button>
 
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="h-10 bg-background text-sm shadow-none focus-visible:ring-1"
-              />
-            </div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={isLoading}
+          onClick={() => handleSocialAuth("github")}
+          className="h-10 gap-2 rounded-md bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
+        >
+          <FaGithub className="h-4 w-4 shrink-0" />
+          Continue with GitHub
+        </Button>
+      </div>
 
-            {/* Password */}
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="password"
-                className="text-xs font-medium text-foreground"
-              >
-                Password
-              </Label>
-
-              <Input
-                id="password"
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="h-10 bg-background text-sm shadow-none focus-visible:ring-1"
-              />
-
-              {/* Forgot Password - UI Only */}
-              <div className="flex justify-end pt-1">
-                <span className="cursor-pointer text-xs font-medium text-primary transition-colors duration-200 hover:text-primary/70 hover:underline">
-                  Forgot Password?
-                </span>
-              </div>
-            </div>
-
-            {/* Error Message */}
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-              >
-                {error}
-              </p>
-            )}
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              disabled={isLoading}
-              className="mt-2 h-10 w-full rounded-md text-sm font-medium"
-            >
-              {isLoading ? "Please wait..." : "Login"}
-            </Button>
-          </form>
-
-          {/* Divider */}
-          <div className="my-5 flex items-center gap-3">
-            <Separator className="flex-1" />
-
-            <span className="text-xs text-muted-foreground">OR</span>
-
-            <Separator className="flex-1" />
-          </div>
-
-          {/* Social Buttons */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isLoading}
-              onClick={() => handleSocialAuth("google")}
-              className="h-10 gap-2 rounded-md bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
-            >
-              <FcGoogle className="h-4 w-4 shrink-0" />
-              Continue with Google
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isLoading}
-              onClick={() => handleSocialAuth("github")}
-              className="h-10 gap-2 rounded-md bg-background px-3 text-xs font-medium text-foreground hover:bg-muted"
-            >
-              <FaGithub className="h-4 w-4 shrink-0" />
-              Continue with GitHub
-            </Button>
-          </div>
-
-          {/* Sign Up Link */}
-          <p className="mt-5 text-center text-xs text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <Link
-              href="/signup"
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              Sign up
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+      {/* Sign Up Link */}
+      <p className="mt-4 text-center text-xs text-muted-foreground">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/signup"
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          Sign up
+        </Link>
+      </p>
 
       {/* Back to Home */}
       <Link
         href="/"
-        className="mt-6 text-xs text-muted-foreground hover:text-foreground"
+        className="mt-4 block text-center text-xs text-muted-foreground hover:text-foreground"
       >
         ← Back to Home
       </Link>
